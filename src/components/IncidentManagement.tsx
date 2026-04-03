@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { IncidentRecord } from '@/lib/types';
-import { CHECKLIST_MAP, INC_SLA_HOURS } from '@/lib/constants';
+import { CHECKLIST_MAP } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 
@@ -25,7 +25,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
     'inc-s2': [false, false, false, false, false, false],
     'inc-s3': [false, false, false, false, false, false],
     'inc-s4': [false, false, false, false, false, false, false],
-    'inc-s5': [false, false, false, false, false, false],
+    'inc-s5': [false, false, false, false, false],
   });
   const [gates, setGates] = useState<Record<string, { text: string; className: string; visible: boolean }>>({
     'gate-inc-s1': { text: '', className: 'gate-result', visible: false },
@@ -72,18 +72,6 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
     if (type === 'warn' || type === 'block') onDeviation(msg);
   };
 
-  const calculateSlaStatus = (record: any) => {
-    const limitHours = INC_SLA_HOURS[record.priority] || 24;
-    const now = new Date();
-    const logged = new Date(record.id); // using timestamp id
-    const elapsedHours = (now.getTime() - logged.getTime()) / 3600000;
-    
-    if (['Resolved', 'Closed'].includes(record.status)) {
-      return elapsedHours > limitHours ? 'Missed' : 'Met';
-    }
-    return elapsedHours > limitHours ? 'Breached' : 'Active';
-  };
-
   const handleSave = async () => {
     if (!form.num) { alert('Enter Incident Number'); return; }
     setIsLoading(true);
@@ -109,16 +97,12 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
       gateAnswers: gates
     };
 
-    // Prepare full JSON for the specific format requested
     const entireJson = {
       category: "incident",
       version: "2.0",
       exportedAt: now.toISOString(),
       records: [record]
     };
-
-    const slaStatus = calculateSlaStatus(record);
-    const hasEscalation = Object.values(gates).some(g => g.visible && (g.className.includes('warn') || g.className.includes('block')));
 
     try {
       const { error } = await supabase
@@ -133,11 +117,9 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
           root_cause: form.rootcause,
           resolution: form.resolution,
           status: form.status,
-          response_time: now.toISOString(), // Captured only on first save
+          response_time: now.toISOString(),
           entire_json: entireJson,
-          checklist_state: checks,
-          sla_status: slaStatus,
-          escalation_status: hasEscalation
+          checklist_state: checks
         }]);
 
       if (error) throw error;
@@ -149,7 +131,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
         'inc-s2': [false, false, false, false, false, false],
         'inc-s3': [false, false, false, false, false, false],
         'inc-s4': [false, false, false, false, false, false, false],
-        'inc-s5': [false, false, false, false, false, false],
+        'inc-s5': [false, false, false, false, false],
       });
       setGates({
         'gate-inc-s1': { text: '', className: 'gate-result', visible: false },
@@ -265,9 +247,6 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
                     <span className="record-meta-item"><span className={cn("pbadge", r.status === 'Open' ? 'pbadge-open' : 'pbadge-resolved')}>{r.status}</span></span>
                     <span className="record-meta-item">🖥 {r.affected_system}</span>
                     <span className="record-meta-item">👤 {r.assigned_to}</span>
-                    <span className="record-meta-item" style={{color: r.sla_status === 'Breached' || r.sla_status === 'Missed' ? 'var(--danger)' : 'var(--success)'}}>
-                      🚨 SLA: {r.sla_status}
-                    </span>
                     <span className="record-meta-item">🕐 {new Date(r.created_at).toLocaleString()}</span>
                   </div>
                 </div>
