@@ -249,7 +249,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
       <div className="records-list mb-8">
         <div className="records-title">
           <span>Cloud Saved Incidents</span>
-          <span style={{fontFamily:'JetBrains Mono', monospace, color: 'var(--accent)'}}>{supabaseRecords.length} records</span>
+          <span style={{fontFamily: "'JetBrains Mono', monospace", color: 'var(--accent)'}}>{supabaseRecords.length} records</span>
         </div>
         <div className="space-y-3">
           {supabaseRecords.length === 0 ? (
