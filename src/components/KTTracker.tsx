@@ -256,8 +256,8 @@ export function KTTracker({ onSave }: KTTrackerProps) {
             {openStages.includes('panel-rteach') && (
               <div className="kt-assess-body block">
                 {['P1 handling workflow', 'Incident vs SR vs Problem', 'Escalation chain', 'KEDB importance', 'Morning routine'].map((topic) => (
-                  <div key={topic} className="kt-rteach-row">
-                    <div className="kt-rteach-topic">Explain: "{topic}"</div>
+                    <div key={topic} className="kt-rteach-row">
+                    <div className="kt-rteach-topic">Explain: &quot;{topic}&quot;</div>
                     <div className="kt-clarity-bar">
                       {[1, 2, 3, 4].map((val) => (
                         <button 
