@@ -1,6 +1,75 @@
 
 export type TicketType = 'incident' | 'sr' | 'problem' | 'daily' | 'kt';
 
+export interface ChecklistItemState {
+  text: string;
+  checked: boolean;
+}
+
+export interface WorkflowStepState {
+  listId: string;
+  stepName: string;
+  items: ChecklistItemState[];
+}
+
+export interface GateState {
+  text: string;
+  className: string;
+  visible: boolean;
+}
+
+export type IncidentChecklistState = Record<string, boolean[]>;
+export type IncidentGateState = Record<string, GateState>;
+
+export interface ReminderState {
+  at: string;
+  note: string;
+}
+
+export interface SimilarIncident {
+  id: string;
+  incidentNumber: string;
+  description: string;
+  priority: string;
+  status: string;
+  assignedTo: string;
+  affectedSystem: string;
+  resolution: string;
+  rootCause: string;
+  similarity: number;
+  createdAt: string;
+}
+
+export interface IncidentChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  assistantMeta?: {
+    intent?: string;
+    mode?: 'live_realtime' | 'knowledge_guidance';
+    toolsCalled?: string[];
+    cacheHit?: boolean;
+    cacheProvider?: 'redis' | 'memory' | 'none';
+  };
+}
+
+export interface IncidentDraft {
+  id?: string;
+  num: string;
+  priority: string;
+  status: string;
+  system: string;
+  reporter: string;
+  assignee: string;
+  desc: string;
+  rootcause: string;
+  resolution: string;
+  reminder: ReminderState;
+  checks: IncidentChecklistState;
+  gates: IncidentGateState;
+}
+
 export interface BaseRecord {
   id: number;
   timestamp: string;
@@ -21,6 +90,11 @@ export interface IncidentRecord extends BaseRecord {
   reporter: string;
   rootcause: string;
   resolution: string;
+  reminderAt?: string;
+  reminderNote?: string;
+  checklistState?: IncidentChecklistState;
+  gateState?: IncidentGateState;
+  entireJson?: Record<string, unknown>;
 }
 
 export interface SRRecord extends BaseRecord {

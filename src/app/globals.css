@@ -777,3 +777,215 @@ tr:hover td { background: rgba(37,99,235,.02); }
   0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,.4); }
   50% { box-shadow: 0 0 0 4px rgba(220,38,38,0); }
 }
+
+.incident-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 0.9fr);
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.incident-subgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.incident-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.incident-mini-card,
+.incident-chat-card {
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+}
+
+.incident-mini-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.incident-helper-text {
+  font-size: 12px;
+  color: var(--text3);
+  line-height: 1.6;
+}
+
+.incident-similar-list,
+.incident-compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.incident-similar-card,
+.incident-compact-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface2);
+  padding: 12px 14px;
+}
+
+.incident-compact-item {
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease, background .15s ease;
+}
+
+.incident-compact-item:hover {
+  border-color: #2262DB;
+  background: #f8fbff;
+  transform: translateY(-1px);
+}
+
+.incident-overdue {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(254, 242, 242, 0.9);
+}
+
+.incident-similar-head,
+.incident-compact-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.incident-score,
+.incident-reminder-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.incident-reminder-badge-overdue {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.2);
+}
+
+.incident-resolution-blurb,
+.incident-compact-title,
+.incident-chat-content {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.incident-compact-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text3);
+}
+
+.incident-chat-card {
+  margin-top: 24px;
+}
+
+.incident-suggested-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.incident-prompt-chip {
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: rgba(37, 99, 235, 0.05);
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.incident-prompt-chip:hover {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.incident-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+}
+
+.incident-chat-message {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  padding: 12px 14px;
+}
+
+.incident-chat-message.assistant {
+  background: #eef6ff;
+  border-color: rgba(37, 99, 235, 0.18);
+}
+
+.incident-chat-role {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-bottom: 6px;
+}
+
+.incident-chat-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 8px;
+  margin-bottom: 8px;
+  border: 1px solid transparent;
+  letter-spacing: .01em;
+}
+
+.incident-chat-badge.cache-hit {
+  color: #166534;
+  background: rgba(22, 101, 52, 0.08);
+  border-color: rgba(22, 101, 52, 0.2);
+}
+
+.incident-chat-badge.cache-miss {
+  color: #1e40af;
+  background: rgba(30, 64, 175, 0.08);
+  border-color: rgba(30, 64, 175, 0.2);
+}
+
+.incident-chat-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .incident-grid,
+  .incident-subgrid {
+    grid-template-columns: 1fr;
+  }
+}

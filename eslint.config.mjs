@@ -9,6 +9,11 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 })
 
-const eslintConfig = [...compat.config({ extends: ['next/core-web-vitals'] })]
+const eslintConfig = [
+  {
+    ignores: ['.next/**', 'node_modules/**', 'out/**', 'dist/**'],
+  },
+  ...compat.config({ extends: ['next/core-web-vitals'] }),
+]
 
 export default eslintConfig
