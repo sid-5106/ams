@@ -32,8 +32,6 @@ interface CloudIncidentRow {
   description: string;
   root_cause: string;
   resolution: string;
-  reminder_at: string | null;
-  reminder_note: string | null;
   checklist_state: IncidentDraft['checks'] | null;
   gate_state: IncidentDraft['gates'] | null;
   created_at: string;
@@ -52,13 +50,21 @@ interface AssistantApiPayload {
   error?: string;
 }
 
+interface SimilarIncidentApiPayload {
+  similarIncidents?: SimilarIncident[];
+  matchSource?: 'vector' | 'keyword' | 'none';
+  error?: string;
+}
+
 const initialAssistantMessage: IncidentChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'I can help with incident triage, checklist guidance, reminder follow-ups, and similar-ticket resolution suggestions for the current incident draft.',
+    'I can help with incident triage, checklist guidance, open incident summaries, and similar-ticket resolution suggestions for the current incident draft.',
   createdAt: new Date().toISOString(),
 };
+
+const INCIDENTS_PER_PAGE = 5;
 
 async function readApiPayload(response: Response) {
   const rawText = await response.text();
@@ -90,11 +96,13 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
   const [isLoading, setIsLoading] = useState(false);
   const [records, setRecords] = useState<CloudIncidentRow[]>([]);
   const [similarIncidents, setSimilarIncidents] = useState<SimilarIncident[]>([]);
+  const [similarMatchSource, setSimilarMatchSource] = useState<'vector' | 'keyword' | 'none'>('none');
   const [similarLoading, setSimilarLoading] = useState(false);
   const [openSteps, setOpenSteps] = useState<string[]>(['inc-s1']);
   const [chatMessages, setChatMessages] = useState<IncidentChatMessage[]>([initialAssistantMessage]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const isEditing = Boolean(draft.id);
 
@@ -107,7 +115,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draft }),
       });
-      const payload = await readApiPayload(response);
+      const payload = (await readApiPayload(response)) as SimilarIncidentApiPayload;
 
       if (!response.ok) {
         throw new Error(payload.error || 'Unable to fetch similar incidents.');
@@ -116,10 +124,12 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
       const filtered = (payload.similarIncidents || []).filter(
         (item: SimilarIncident) => item.incidentNumber !== draft.num
       );
-      setSimilarIncidents(filtered);
+      setSimilarIncidents(filtered.slice(0, 2));
+      setSimilarMatchSource(payload.matchSource || 'none');
     } catch (error) {
       console.error(error);
       setSimilarIncidents([]);
+      setSimilarMatchSource('none');
     } finally {
       setSimilarLoading(false);
     }
@@ -132,13 +142,14 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
   }, []);
 
   useEffect(() => {
-    const query = [draft.desc, draft.system, draft.rootcause, draft.resolution]
+    const query = [draft.desc, draft.system, draft.reporter]
       .filter(Boolean)
       .join(' ')
       .trim();
 
     if (query.length < 12) {
       setSimilarIncidents([]);
+      setSimilarMatchSource('none');
       return;
     }
 
@@ -147,7 +158,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
     }, 450);
 
     return () => window.clearTimeout(timeout);
-  }, [draft.desc, draft.system, draft.rootcause, draft.resolution, draft.priority, draft.status, fetchSimilarIncidents]);
+  }, [draft.desc, draft.system, draft.reporter, fetchSimilarIncidents]);
 
   async function fetchIncidents() {
     const response = await fetch('/api/incidents', { cache: 'no-store' });
@@ -205,10 +216,6 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
       desc: row.description || '',
       rootcause: row.root_cause || '',
       resolution: row.resolution || '',
-      reminder: {
-        at: row.reminder_at || '',
-        note: row.reminder_note || '',
-      },
       checks: row.checklist_state || createDefaultChecks(),
       gates: row.gate_state || createDefaultGates(),
     });
@@ -255,6 +262,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
       setTimeout(() => setSaveFlash(false), 2500);
       resetDraft();
       setSimilarIncidents([]);
+      setSimilarMatchSource('none');
     } catch (error: any) {
       alert(error.message || 'Unable to save incident.');
     } finally {
@@ -323,18 +331,17 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
   const totalChecks = Object.values(draft.checks).flat().length;
   const completionCount = Object.values(draft.checks).flat().filter(Boolean).length;
 
-  const openIncidents = useMemo(
-    () => records.filter((record) => record.status === 'Open' || record.status === 'In Progress'),
-    [records]
+  const totalPages = Math.max(1, Math.ceil(records.length / INCIDENTS_PER_PAGE));
+  const paginatedRecords = useMemo(
+    () => records.slice((currentPage - 1) * INCIDENTS_PER_PAGE, currentPage * INCIDENTS_PER_PAGE),
+    [records, currentPage]
   );
 
-  const reminderIncidents = useMemo(
-    () =>
-      records
-        .filter((record) => record.reminder_at)
-        .sort((left, right) => new Date(left.reminder_at || 0).getTime() - new Date(right.reminder_at || 0).getTime()),
-    [records]
-  );
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   return (
     <div className="animate-in fade-in duration-500">
@@ -343,7 +350,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
         <div>
           <div className="section-title">Incident Management</div>
           <div className="section-desc">
-            Incident-only demo flow with reminder tracking, checklist state, similar ticket recall, and a RAG chatbot.
+            Incident-only demo flow with checklist state, similar ticket recall, cloud-backed incident listing, and a RAG chatbot.
           </div>
         </div>
       </div>
@@ -364,11 +371,12 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
               <div className="form-field">
                 <label className="form-label">Incident Number *</label>
                 <input
-                  className="form-input"
+                  className={cn("form-input", isEditing && "form-input-locked")}
                   value={draft.num}
                   onChange={(event) => setDraft((prev) => ({ ...prev, num: event.target.value }))}
                   placeholder="INC-0001234"
                   disabled={isEditing}
+                  title={isEditing ? 'Incident number cannot be changed while editing.' : undefined}
                 />
               </div>
               <div className="form-field">
@@ -458,46 +466,19 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
 
             <div className="incident-subgrid">
               <div className="incident-mini-card">
-                <div className="incident-mini-title">Reminder</div>
-                <div className="ticket-form">
-                  <div className="form-field">
-                    <label className="form-label">Reminder At</label>
-                    <input
-                      className="form-input"
-                      type="datetime-local"
-                      value={draft.reminder.at}
-                      onChange={(event) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          reminder: { ...prev.reminder, at: event.target.value },
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label className="form-label">Reminder Note</label>
-                    <input
-                      className="form-input"
-                      value={draft.reminder.note}
-                      onChange={(event) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          reminder: { ...prev.reminder, note: event.target.value },
-                        }))
-                      }
-                      placeholder="Follow up with client, chase logs, verify fix"
-                    />
-                  </div>
+                <div className="incident-similar-title-row">
+                  <div className="incident-mini-title" style={{ marginBottom: 0 }}>Best Matching Incidents</div>
+                  {similarMatchSource !== 'none' && (
+                    <span className={cn("incident-match-source-badge", similarMatchSource === 'keyword' && "keyword")}>
+                      {similarMatchSource === 'vector' ? 'Vector Search' : 'Keyword Fallback'}
+                    </span>
+                  )}
                 </div>
-              </div>
-
-              <div className="incident-mini-card">
-                <div className="incident-mini-title">RAG Similar Incidents</div>
                 {similarLoading ? (
                   <div className="incident-helper-text">Searching incident memory...</div>
                 ) : similarIncidents.length === 0 ? (
                   <div className="incident-helper-text">
-                    Similar incidents will appear here once the description has enough detail.
+                    No similar incidents found.
                   </div>
                 ) : (
                   <div className="incident-similar-list">
@@ -538,60 +519,51 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
 
         <div className="incident-side-stack">
           <div className="incident-mini-card">
-            <div className="incident-mini-title">Assigned and Open Incidents</div>
-            {openIncidents.length === 0 ? (
-              <div className="incident-helper-text">No open incidents yet.</div>
+            <div className="incident-mini-title">Cloud Incidents</div>
+            {records.length === 0 ? (
+              <div className="incident-helper-text">No incidents loaded from cloud yet.</div>
             ) : (
-              <div className="incident-compact-list">
-                {openIncidents.map((record) => (
-                  <button key={record.id} className="incident-compact-item" onClick={() => handleEdit(record)}>
-                    <div className="incident-compact-top">
-                      <span className="record-num inc">{record.incident_number}</span>
-                      <span className={cn("pbadge", `pbadge-${record.priority.toLowerCase()}`)}>{record.priority}</span>
-                    </div>
-                    <div className="incident-compact-title">{record.description}</div>
-                    <div className="incident-compact-meta">
-                      <span>{record.status}</span>
-                      <span>{record.assigned_to || 'Unassigned'}</span>
-                      <span>{record.affected_system || 'System pending'}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="incident-mini-card">
-            <div className="incident-mini-title">Reminder Queue</div>
-            {reminderIncidents.length === 0 ? (
-              <div className="incident-helper-text">No reminders configured yet.</div>
-            ) : (
-              <div className="incident-compact-list">
-                {reminderIncidents.map((record) => {
-                  const reminderTime = record.reminder_at ? new Date(record.reminder_at) : null;
-                  const overdue = reminderTime ? reminderTime.getTime() < Date.now() : false;
-
-                  return (
-                    <button
-                      key={`reminder-${record.id}`}
-                      className={cn("incident-compact-item", overdue && "incident-overdue")}
-                      onClick={() => handleEdit(record)}
-                    >
+              <>
+                <div className="incident-helper-text">
+                  Showing {Math.min((currentPage - 1) * INCIDENTS_PER_PAGE + 1, records.length)}-
+                  {Math.min(currentPage * INCIDENTS_PER_PAGE, records.length)} of {records.length} incidents.
+                </div>
+                <div className="incident-compact-list">
+                  {paginatedRecords.map((record) => (
+                    <button key={record.id} className="incident-compact-item" onClick={() => handleEdit(record)}>
                       <div className="incident-compact-top">
                         <span className="record-num inc">{record.incident_number}</span>
-                        <span className={cn("incident-reminder-badge", overdue && "incident-reminder-badge-overdue")}>
-                          {overdue ? 'Overdue' : 'Upcoming'}
-                        </span>
+                        <span className={cn("pbadge", `pbadge-${record.priority.toLowerCase()}`)}>{record.priority}</span>
                       </div>
-                      <div className="incident-compact-title">{record.reminder_note || 'Reminder note not added.'}</div>
+                      <div className="incident-compact-title">{record.description}</div>
                       <div className="incident-compact-meta">
-                        <span>{record.assigned_to || 'No assignee'}</span>
-                        <span>{reminderTime ? reminderTime.toLocaleString() : 'No reminder time'}</span>
+                        <span>{record.status}</span>
+                        <span>{record.assigned_to || 'Unassigned'}</span>
+                        <span>{record.affected_system || 'System pending'}</span>
                       </div>
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+                <div className="incident-pagination">
+                  <button
+                    className="incident-page-btn"
+                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </button>
+                  <span className="incident-page-indicator">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <button
+                    className="incident-page-btn"
+                    onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -675,7 +647,13 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
           {[
             'Show similar tickets for this incident and summarize likely fixes.',
             'What should L1 do next based on the current checklist state?',
-            'Summarize open incidents and tell me which reminder is most urgent.',
+            'Summarize open incidents and tell me which one needs attention first.',
+            'What percentage of total tickets are open right now?',
+            'Give me the ratio of open to resolved incidents.',
+            'Show the status breakdown of all incidents.',
+            'Which assignee has the most active incidents?',
+            'Give me the priority distribution across all incidents.',
+            'Compare INC-1001 and INC-1008 and tell me the main differences.',
           ].map((prompt) => (
             <button key={prompt} className="incident-prompt-chip" onClick={() => setChatInput(prompt)}>
               {prompt}
@@ -706,7 +684,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
             className="form-textarea"
             value={chatInput}
             onChange={(event) => setChatInput(event.target.value)}
-            placeholder="Ask about similar incidents, next steps, reminders, or resolution guidance."
+            placeholder="Ask about similar incidents, next steps, open ticket status, or resolution guidance."
           />
           <button className="save-btn disabled:opacity-50" onClick={handleChatSubmit} disabled={chatLoading}>
             {chatLoading ? 'Working...' : 'Ask Assistant'}

@@ -5,8 +5,44 @@ import { upsertIncidentKnowledge } from '@/lib/ai/incident-agent';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import type { IncidentDraft, IncidentRecord } from '@/lib/types';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchIncidentsWithRetry(maxRetries = 2) {
+  let attempts = 0;
+  let lastError: any = null;
+
+  while (attempts <= maxRetries) {
+    const { data, error } = await supabaseAdmin
+      .from('incidents')
+      .select('*')
+      .order('updated_at', { ascending: false });
+
+    if (!error) {
+      return { data, error: null as any };
+    }
+
+    lastError = error;
+    const transient =
+      /fetch failed|network|timeout|tempor/i.test(String(error.message || ''));
+
+    if (!transient || attempts === maxRetries) {
+      break;
+    }
+
+    attempts += 1;
+    await wait(250 * attempts);
+  }
+
+  return { data: null as any, error: lastError };
 }
 
 function mapIncidentRowToRecord(row: any): IncidentRecord {
@@ -35,8 +71,6 @@ function mapIncidentRowToRecord(row: any): IncidentRecord {
     reporter: row.reported_by ?? '',
     rootcause: row.root_cause ?? '',
     resolution: row.resolution ?? '',
-    reminderAt: row.reminder_at ?? '',
-    reminderNote: row.reminder_note ?? '',
     checklistState,
     gateState,
     workflowSteps: createIncidentWorkflowState(checklistState),
@@ -46,19 +80,28 @@ function mapIncidentRowToRecord(row: any): IncidentRecord {
 }
 
 export async function GET() {
-  const { data, error } = await supabaseAdmin
-    .from('incidents')
-    .select('*')
-    .order('updated_at', { ascending: false });
+  try {
+    const { data, error } = await fetchIncidentsWithRetry(2);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      return NextResponse.json(
+        {
+          error: `Unable to fetch incidents right now (${error.message}). Please retry in a few seconds.`,
+        },
+        { status: 503 }
+      );
+    }
+
+    return NextResponse.json({
+      incidents: (data ?? []).map(mapIncidentRowToRecord),
+      rows: data ?? [],
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error?.message ?? 'Unexpected error while fetching incidents.' },
+      { status: 500 }
+    );
   }
-
-  return NextResponse.json({
-    incidents: (data ?? []).map(mapIncidentRowToRecord),
-    rows: data ?? [],
-  });
 }
 
 export async function POST(request: Request) {
@@ -83,7 +126,6 @@ export async function POST(request: Request) {
     category: 'incident',
     version: '3.0',
     exportedAt: nowIso,
-    reminder: draft.reminder,
     checklist_state: draft.checks,
     gate_state: draft.gates,
     records: [
@@ -99,8 +141,6 @@ export async function POST(request: Request) {
         reporter: draft.reporter,
         rootcause: draft.rootcause,
         resolution: draft.resolution,
-        reminderAt: draft.reminder.at || '',
-        reminderNote: draft.reminder.note || '',
       },
     ],
   };
@@ -114,8 +154,6 @@ export async function POST(request: Request) {
     root_cause: draft.rootcause,
     resolution: draft.resolution,
     status: draft.status,
-    reminder_at: draft.reminder.at || null,
-    reminder_note: draft.reminder.note || null,
     checklist_state: draft.checks,
     gate_state: draft.gates,
     entire_json: placeholderEntireJson,
@@ -162,7 +200,6 @@ export async function POST(request: Request) {
     const record = mapIncidentRowToRecord(savedRow);
     const entireJson = buildIncidentEntireJson({
       record,
-      reminder: draft.reminder,
       checks: draft.checks,
       gates: draft.gates,
     });
@@ -187,12 +224,11 @@ export async function POST(request: Request) {
         status: draft.status,
         assignedTo: draft.assignee,
         affectedSystem: draft.system,
+        reportedBy: draft.reporter,
         description: draft.desc,
         rootCause: draft.rootcause,
         resolution: draft.resolution,
-        reminderNote: draft.reminder.note,
         checklistState: draft.checks,
-        entireJson,
       });
     } catch (knowledgeError: any) {
       knowledgeWarning = knowledgeError.message ?? 'Incident saved, but RAG knowledge sync failed.';

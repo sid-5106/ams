@@ -4,7 +4,6 @@ import type {
   IncidentDraft,
   IncidentGateState,
   IncidentRecord,
-  ReminderState,
   WorkflowStepState,
 } from '@/lib/types';
 
@@ -40,17 +39,9 @@ export function createDefaultGates(): IncidentGateState {
   };
 }
 
-export function createDefaultReminder(): ReminderState {
-  return {
-    at: '',
-    note: '',
-  };
-}
-
 export function createEmptyIncidentDraft(): IncidentDraft {
   return {
     ...DEFAULT_INCIDENT_FORM,
-    reminder: createDefaultReminder(),
     checks: createDefaultChecks(),
     gates: createDefaultGates(),
   };
@@ -67,39 +58,15 @@ export function createIncidentWorkflowState(checks: IncidentChecklistState): Wor
   }));
 }
 
-export function createIncidentSearchText(input: {
-  num: string;
-  priority: string;
-  system: string;
-  desc: string;
-  rootcause?: string;
-  resolution?: string;
-  assignee?: string;
-  status?: string;
-  reminderNote?: string;
-  checks: IncidentChecklistState;
+export function createIncidentSimilarityText(input: {
+  system?: string;
+  reporter?: string;
+  desc?: string;
 }): string {
-  const completedChecklist = Object.entries(input.checks)
-    .flatMap(([stepId, values]) =>
-      values
-        .map((checked, index) =>
-          checked ? CHECKLIST_MAP.incident.items[CHECKLIST_MAP.incident.steps.indexOf(stepId)][index] : null
-        )
-        .filter(Boolean)
-    )
-    .join('; ');
-
   return [
-    `Incident ${input.num}`,
-    `Priority ${input.priority}`,
-    `System ${input.system}`,
-    `Status ${input.status ?? ''}`,
-    `Assigned to ${input.assignee ?? ''}`,
-    `Description ${input.desc}`,
-    `Root cause ${input.rootcause ?? ''}`,
-    `Resolution ${input.resolution ?? ''}`,
-    `Reminder ${input.reminderNote ?? ''}`,
-    `Completed checklist ${completedChecklist}`,
+    input.desc?.trim() ? `Description ${input.desc.trim()}` : '',
+    input.system?.trim() ? `Affected system ${input.system.trim()}` : '',
+    input.reporter?.trim() ? `Reported by ${input.reporter.trim()}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -107,7 +74,6 @@ export function createIncidentSearchText(input: {
 
 export function buildIncidentEntireJson(input: {
   record: IncidentRecord;
-  reminder: ReminderState;
   checks: IncidentChecklistState;
   gates: IncidentGateState;
 }) {
@@ -115,7 +81,6 @@ export function buildIncidentEntireJson(input: {
     category: 'incident',
     version: '3.0',
     exportedAt: new Date().toISOString(),
-    reminder: input.reminder,
     checklist_state: input.checks,
     gate_state: input.gates,
     records: [input.record],

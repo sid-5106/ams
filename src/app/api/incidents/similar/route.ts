@@ -1,40 +1,58 @@
 import { NextResponse } from 'next/server';
 
-import { createIncidentSearchText } from '@/lib/incident';
-import { findSimilarIncidents } from '@/lib/ai/incident-agent';
+import { createIncidentSimilarityText } from '@/lib/incident';
+import { keywordSearchSimilarIncidents, vectorSearchSimilarIncidents } from '@/lib/ai/incident-agent';
 import type { IncidentDraft } from '@/lib/types';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const VECTOR_MATCH_THRESHOLD = 0.9;
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { draft?: Partial<IncidentDraft>; query?: string };
   const query =
     body.query?.trim() ||
-    createIncidentSearchText({
-      num: body.draft?.num ?? 'new incident',
-      priority: body.draft?.priority ?? 'P3',
+    createIncidentSimilarityText({
       system: body.draft?.system ?? '',
-      status: body.draft?.status ?? 'Open',
-      assignee: body.draft?.assignee ?? '',
+      reporter: body.draft?.reporter ?? '',
       desc: body.draft?.desc ?? '',
-      rootcause: body.draft?.rootcause ?? '',
-      resolution: body.draft?.resolution ?? '',
-      reminderNote: body.draft?.reminder?.note ?? '',
-      checks: body.draft?.checks ?? {
-        'inc-s1': [false, false, false, false, false, false],
-        'inc-s2': [false, false, false, false, false, false],
-        'inc-s3': [false, false, false, false, false, false],
-        'inc-s4': [false, false, false, false, false, false],
-        'inc-s5': [false, false, false, false, false, false],
-      },
     });
 
   if (!query.trim() || query.trim().length < 10) {
-    return NextResponse.json({ similarIncidents: [] });
+    return NextResponse.json({ similarIncidents: [], matchSource: 'none' });
   }
 
   try {
-    const similarIncidents = await findSimilarIncidents(query, 5);
-    return NextResponse.json({ similarIncidents });
+    try {
+      const vectorMatches = await vectorSearchSimilarIncidents(query, 2);
+      const qualifiedVectorMatches = vectorMatches.filter(
+        (incident) => Number(incident.similarity || 0) >= VECTOR_MATCH_THRESHOLD
+      );
+
+      if (qualifiedVectorMatches.length > 0) {
+        return NextResponse.json({
+          similarIncidents: qualifiedVectorMatches,
+          matchSource: 'vector',
+        });
+      }
+    } catch {
+      // Fall back to keyword search below.
+    }
+
+    const keywordMatches = await keywordSearchSimilarIncidents(query, 2);
+    return NextResponse.json({
+      similarIncidents: keywordMatches,
+      matchSource: 'keyword',
+    });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message ?? 'Unable to search incidents.' }, { status: 500 });
+    return NextResponse.json(
+      {
+        similarIncidents: [],
+        matchSource: 'none',
+        error: error.message ?? 'Unable to search incidents.',
+      },
+      { status: 200 }
+    );
   }
 }

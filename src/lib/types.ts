@@ -21,11 +21,6 @@ export interface GateState {
 export type IncidentChecklistState = Record<string, boolean[]>;
 export type IncidentGateState = Record<string, GateState>;
 
-export interface ReminderState {
-  at: string;
-  note: string;
-}
-
 export interface SimilarIncident {
   id: string;
   incidentNumber: string;
@@ -38,6 +33,7 @@ export interface SimilarIncident {
   rootCause: string;
   similarity: number;
   createdAt: string;
+  matchSource?: 'vector' | 'keyword';
 }
 
 export interface IncidentChatMessage {
@@ -65,7 +61,6 @@ export interface IncidentDraft {
   desc: string;
   rootcause: string;
   resolution: string;
-  reminder: ReminderState;
   checks: IncidentChecklistState;
   gates: IncidentGateState;
 }
@@ -90,8 +85,6 @@ export interface IncidentRecord extends BaseRecord {
   reporter: string;
   rootcause: string;
   resolution: string;
-  reminderAt?: string;
-  reminderNote?: string;
   checklistState?: IncidentChecklistState;
   gateState?: IncidentGateState;
   entireJson?: Record<string, unknown>;
