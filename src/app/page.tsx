@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { DailyOps } from '@/components/DailyOps';
 import { IncidentManagement } from '@/components/IncidentManagement';
@@ -11,10 +11,36 @@ import { SRManagement } from '@/components/SRManagement';
 import { StatsDashboard } from '@/components/StatsDashboard';
 import type { AppStore, TicketType } from '@/lib/types';
 
+type ThemeMode = 'light' | 'dark';
+
 export default function AMSOpsFlow() {
   const [activeTab, setActiveTab] = useState<TicketType | 'ref' | 'stats'>('incident');
   const [store, setStore] = useState<AppStore>({ incident: [], sr: [], problem: [], daily: [], kt: [] });
   const [deviations, setDeviations] = useState<{ id: number; msg: string }[]>([]);
+  const [theme, setTheme] = useState<ThemeMode>('light');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const storedTheme = window.localStorage.getItem('ams-theme');
+    const initialTheme: ThemeMode =
+      storedTheme === 'dark' || storedTheme === 'light'
+        ? storedTheme
+        : window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
+
+    setTheme(initialTheme);
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+
+    const root = document.documentElement;
+    root.classList.remove('light', 'dark');
+    root.classList.add(theme);
+    window.localStorage.setItem('ams-theme', theme);
+  }, [mounted, theme]);
 
   const handleSave = (type: keyof AppStore, record: any) => {
     setStore((prev) => ({ ...prev, [type]: [...prev[type], record] }));
@@ -27,6 +53,8 @@ export default function AMSOpsFlow() {
       setDeviations((prev) => prev.filter((item) => item.id !== id));
     }, 7000);
   };
+
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   return (
     <>
@@ -43,27 +71,38 @@ export default function AMSOpsFlow() {
       </div>
 
       <div className="nav-wrap">
-        <div className="nav-tabs">
-          <button className={`nav-tab ${activeTab === 'incident' ? 'active' : ''}`} onClick={() => setActiveTab('incident')}>
-            A | Incident
-          </button>
-          <button className={`nav-tab ${activeTab === 'sr' ? 'active' : ''}`} onClick={() => setActiveTab('sr')}>
-            B | Service Request
-          </button>
-          <button className={`nav-tab ${activeTab === 'problem' ? 'active' : ''}`} onClick={() => setActiveTab('problem')}>
-            C | Problem
-          </button>
-          <button className={`nav-tab ${activeTab === 'daily' ? 'active' : ''}`} onClick={() => setActiveTab('daily')}>
-            D | Daily Ops
-          </button>
-          <button className={`nav-tab ${activeTab === 'kt' ? 'active' : ''}`} onClick={() => setActiveTab('kt')}>
-            E | KT Tracker
-          </button>
-          <button className={`nav-tab ${activeTab === 'ref' ? 'active' : ''}`} onClick={() => setActiveTab('ref')}>
-            F | Reference
-          </button>
-          <button className={`nav-tab ${activeTab === 'stats' ? 'active' : ''}`} onClick={() => setActiveTab('stats')}>
-            G | Stats Dashboard
+        <div className="nav-shell">
+          <div className="nav-tabs">
+            <button className={`nav-tab ${activeTab === 'incident' ? 'active' : ''}`} onClick={() => setActiveTab('incident')}>
+              A | Incident
+            </button>
+            <button className={`nav-tab ${activeTab === 'sr' ? 'active' : ''}`} onClick={() => setActiveTab('sr')}>
+              B | Service Request
+            </button>
+            <button className={`nav-tab ${activeTab === 'problem' ? 'active' : ''}`} onClick={() => setActiveTab('problem')}>
+              C | Problem
+            </button>
+            <button className={`nav-tab ${activeTab === 'daily' ? 'active' : ''}`} onClick={() => setActiveTab('daily')}>
+              D | Daily Ops
+            </button>
+            <button className={`nav-tab ${activeTab === 'kt' ? 'active' : ''}`} onClick={() => setActiveTab('kt')}>
+              E | KT Tracker
+            </button>
+            <button className={`nav-tab ${activeTab === 'ref' ? 'active' : ''}`} onClick={() => setActiveTab('ref')}>
+              F | Reference
+            </button>
+            <button className={`nav-tab ${activeTab === 'stats' ? 'active' : ''}`} onClick={() => setActiveTab('stats')}>
+              G | Stats Dashboard
+            </button>
+          </div>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={() => setTheme(nextTheme)}
+            aria-label={`Switch to ${nextTheme} mode`}
+            aria-pressed={theme === 'dark'}
+          >
+            {mounted ? `${nextTheme === 'dark' ? 'Dark' : 'Light'} Mode` : 'Dark Mode'}
           </button>
         </div>
       </div>

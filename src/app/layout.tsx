@@ -23,7 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="light" suppressHydrationWarning>
       <body className={`${sora.variable} ${jetBrainsMono.variable} font-body antialiased bg-background text-foreground`}>
         {children}
       </body>

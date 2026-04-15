@@ -509,7 +509,7 @@ export function IncidentManagement({ onSave, onDeviation }: IncidentManagementPr
                 {isLoading ? 'Saving...' : isEditing ? 'Update Incident' : 'Save Incident'}
               </button>
               {isEditing && (
-                <button className="save-btn" style={{ background: 'var(--text3)' }} onClick={resetDraft}>
+                <button className="save-btn secondary-btn" onClick={resetDraft}>
                   Cancel Edit
                 </button>
               )}

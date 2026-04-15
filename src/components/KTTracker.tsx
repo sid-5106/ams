@@ -106,7 +106,7 @@ export function KTTracker({ onSave }: KTTrackerProps) {
           <div className={cn("kt-score-big", effectiveness >= 80 ? 'score-green' : effectiveness >= 50 ? 'score-amber' : 'score-red')}>
             {effectiveness}%
           </div>
-          <div className="text-[12px] font-bold text-[#d97706] mt-1 uppercase tracking-widest">KT Effectiveness Score</div>
+          <div className="kt-score-label">KT Effectiveness Score</div>
         </div>
         <div className="kt-effectiveness-bar">
           <div className="text-[13px] font-semibold text-text2">
@@ -122,7 +122,7 @@ export function KTTracker({ onSave }: KTTrackerProps) {
         <div className="notepad-header">
           <div className="notepad-header-left">
             <span style={{fontSize:'20px'}}>🎓</span>
-            <span className="notepad-title" style={{color:'#d97706'}}>KT Session Log</span>
+            <span className="notepad-title kt-color">KT Session Log</span>
           </div>
           {saveFlash && <span className="save-feedback show">✓ Session saved!</span>}
         </div>
